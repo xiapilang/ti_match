@@ -1,0 +1,37 @@
+[
+   {
+      "directory" : "C:/Users/dell/workspace_ccstheia/PWM/Debug",
+      "command"   : "clang++ -D__MSPM0G3507__ -I\"C:/Users/dell/workspace_ccstheia/PWM\" -I\"C:/Users/dell/workspace_ccstheia/PWM/USART_JY61P\" -I\"C:/Users/dell/workspace_ccstheia/PWM/OLED\" -I\"C:/Users/dell/workspace_ccstheia/PWM/MPU6050\" -I\"C:/Users/dell/workspace_ccstheia/PWM/Debug\" -I\"C:/ti/mspm0_sdk_2_01_00_03/source/third_party/CMSIS/Core/Include\" -I\"C:/ti/mspm0_sdk_2_01_00_03/source\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/armv7em-ti-none-eabihf/c++/v1\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/c++/v1\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/lib/clang/15.0.7/include\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/c\"",
+      "file"      : "C:/Users/dell/workspace_ccstheia/PWM/Debug/ti_msp_dl_config.c"
+   },
+   {
+      "directory" : "C:/Users/dell/workspace_ccstheia/PWM/Debug",
+      "command"   : "clang++ -D__MSPM0G3507__ -I\"C:/Users/dell/workspace_ccstheia/PWM\" -I\"C:/Users/dell/workspace_ccstheia/PWM/USART_JY61P\" -I\"C:/Users/dell/workspace_ccstheia/PWM/OLED\" -I\"C:/Users/dell/workspace_ccstheia/PWM/MPU6050\" -I\"C:/Users/dell/workspace_ccstheia/PWM/Debug\" -I\"C:/ti/mspm0_sdk_2_01_00_03/source/third_party/CMSIS/Core/Include\" -I\"C:/ti/mspm0_sdk_2_01_00_03/source\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/armv7em-ti-none-eabihf/c++/v1\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/c++/v1\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/lib/clang/15.0.7/include\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/c\"",
+      "file"      : "C:/Users/dell/workspace_ccstheia/PWM/Delay.c"
+   },
+   {
+      "directory" : "C:/Users/dell/workspace_ccstheia/PWM/Debug",
+      "command"   : "clang++ -D__MSPM0G3507__ -I\"C:/Users/dell/workspace_ccstheia/PWM\" -I\"C:/Users/dell/workspace_ccstheia/PWM/USART_JY61P\" -I\"C:/Users/dell/workspace_ccstheia/PWM/OLED\" -I\"C:/Users/dell/workspace_ccstheia/PWM/MPU6050\" -I\"C:/Users/dell/workspace_ccstheia/PWM/Debug\" -I\"C:/ti/mspm0_sdk_2_01_00_03/source/third_party/CMSIS/Core/Include\" -I\"C:/ti/mspm0_sdk_2_01_00_03/source\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/armv7em-ti-none-eabihf/c++/v1\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/c++/v1\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/lib/clang/15.0.7/include\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/c\"",
+      "file"      : "C:/Users/dell/workspace_ccstheia/PWM/OLED/OLED.c"
+   },
+   {
+      "directory" : "C:/Users/dell/workspace_ccstheia/PWM/Debug",
+      "command"   : "clang++ -D__MSPM0G3507__ -I\"C:/Users/dell/workspace_ccstheia/PWM\" -I\"C:/Users/dell/workspace_ccstheia/PWM/USART_JY61P\" -I\"C:/Users/dell/workspace_ccstheia/PWM/OLED\" -I\"C:/Users/dell/workspace_ccstheia/PWM/MPU6050\" -I\"C:/Users/dell/workspace_ccstheia/PWM/Debug\" -I\"C:/ti/mspm0_sdk_2_01_00_03/source/third_party/CMSIS/Core/Include\" -I\"C:/ti/mspm0_sdk_2_01_00_03/source\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/armv7em-ti-none-eabihf/c++/v1\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/c++/v1\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/lib/clang/15.0.7/include\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/c\"",
+      "file"      : "C:/Users/dell/workspace_ccstheia/PWM/OLED/OLED_DATA.c"
+   },
+   {
+      "directory" : "C:/Users/dell/workspace_ccstheia/PWM/Debug",
+      "command"   : "clang++ -D__MSPM0G3507__ -I\"C:/Users/dell/workspace_ccstheia/PWM\" -I\"C:/Users/dell/workspace_ccstheia/PWM/USART_JY61P\" -I\"C:/Users/dell/workspace_ccstheia/PWM/OLED\" -I\"C:/Users/dell/workspace_ccstheia/PWM/MPU6050\" -I\"C:/Users/dell/workspace_ccstheia/PWM/Debug\" -I\"C:/ti/mspm0_sdk_2_01_00_03/source/third_party/CMSIS/Core/Include\" -I\"C:/ti/mspm0_sdk_2_01_00_03/source\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/armv7em-ti-none-eabihf/c++/v1\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/c++/v1\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/lib/clang/15.0.7/include\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/c\"",
+      "file"      : "C:/Users/dell/workspace_ccstheia/PWM/USART_JY61P/JY61P.c"
+   },
+   {
+      "directory" : "C:/Users/dell/workspace_ccstheia/PWM/Debug",
+      "command"   : "clang++ -D__MSPM0G3507__ -I\"C:/Users/dell/workspace_ccstheia/PWM\" -I\"C:/Users/dell/workspace_ccstheia/PWM/USART_JY61P\" -I\"C:/Users/dell/workspace_ccstheia/PWM/OLED\" -I\"C:/Users/dell/workspace_ccstheia/PWM/MPU6050\" -I\"C:/Users/dell/workspace_ccstheia/PWM/Debug\" -I\"C:/ti/mspm0_sdk_2_01_00_03/source/third_party/CMSIS/Core/Include\" -I\"C:/ti/mspm0_sdk_2_01_00_03/source\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/armv7em-ti-none-eabihf/c++/v1\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/c++/v1\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/lib/clang/15.0.7/include\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/c\"",
+      "file"      : "C:/Users/dell/workspace_ccstheia/PWM/control.c"
+   },
+   {
+      "directory" : "C:/Users/dell/workspace_ccstheia/PWM/Debug",
+      "command"   : "clang++ -D__MSPM0G3507__ -I\"C:/Users/dell/workspace_ccstheia/PWM\" -I\"C:/Users/dell/workspace_ccstheia/PWM/USART_JY61P\" -I\"C:/Users/dell/workspace_ccstheia/PWM/OLED\" -I\"C:/Users/dell/workspace_ccstheia/PWM/MPU6050\" -I\"C:/Users/dell/workspace_ccstheia/PWM/Debug\" -I\"C:/ti/mspm0_sdk_2_01_00_03/source/third_party/CMSIS/Core/Include\" -I\"C:/ti/mspm0_sdk_2_01_00_03/source\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/armv7em-ti-none-eabihf/c++/v1\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/c++/v1\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/lib/clang/15.0.7/include\" -isystem\"C:/ti/ccstheia141/ccs/tools/compiler/ti-cgt-armllvm_3.2.2.LTS/include/c\"",
+      "file"      : "C:/Users/dell/workspace_ccstheia/PWM/empty.c"
+   }
+]
