@@ -1,5 +1,6 @@
 import cv2
 import numpy as np
+import serial
 
 # ============================================================
 # 可调参数（标在代码头部）
@@ -7,11 +8,19 @@ import numpy as np
 # --- 透视变换目标图像尺寸 ---
 TARGET_WIDTH_MM = 297     # 目标图像物理宽度 (mm)，A4纸=297
 TARGET_HEIGHT_MM = 210    # 目标图像物理高度 (mm)，A4纸=210
-PIXELS_PER_MM = 2         # 像素密度 (px/mm)，越大输出图越清晰
+PIXELS_PER_MM = 1.5         # 像素密度 (px/mm)，越大输出图越清晰
 
 # --- 性能优化参数 ---
-DETECT_INTERVAL = 5       # 隔帧检测间隔：每N帧做一次完整检测，中间帧复用上一帧的变换矩阵
+DETECT_INTERVAL = 3        # 隔帧检测间隔：1=每帧检测，N=每N帧检测一次
 CONTOUR_TOP_N = 10        # 轮廓筛选：只检查面积最大的前N个轮廓，其余跳过
+
+# --- 串口通信参数（泰山派 → MSPM0G3507） ---
+SERIAL_PORT = '/dev/ttyS3'   # 串口设备
+SERIAL_BAUD = 115200         # 波特率（需与MSPM0侧一致）
+FRAME_HEADER = 0xA5          # 帧头（需与MSPM0侧一致）
+
+# --- 运行模式 ---
+HEADLESS = True              # True=无头模式(无显示器)，False=本地imshow预览
 
 
 def sort_corners(corners):
@@ -217,8 +226,8 @@ def apply_perspective_transform(src_image, src_corners, target_w_px, target_h_px
 
 if __name__ == "__main__":
     """
-    test1.py 本地运行模式：只检测不推流，结果通过 cv2.imshow 显示
-    如需网页推流，请运行 test1_streamer.py
+    vision.py  —  泰山派 RK3566 无头视觉识别 + 串口传输
+    如需查看画面：浏览器打开 http://<板子IP>:8080（需另运行 vision_streamer.py）
     """
     from xiapilang_tools import detect_cameras
 
@@ -227,22 +236,32 @@ if __name__ == "__main__":
 
     detect_cameras()
     cap = cv2.VideoCapture(9, cv2.CAP_V4L2)
+    if not cap.isOpened():
+        print("[vision] 错误: 无法打开摄像头 /dev/video9")
+        exit(1)
 
-    print(f"\n[test1] 本地检测模式（无推流）")
+    # 打开串口
+    ser = serial.Serial(SERIAL_PORT, SERIAL_BAUD, timeout=0.1, write_timeout=0)
+    print(f"\n[vision] 串口已打开: {SERIAL_PORT} @ {SERIAL_BAUD}")
+
+    print(f"\n[vision] 泰山派无头视觉识别 + 串口传输")
     print(f"  目标尺寸: {TARGET_WIDTH_MM}mm x {TARGET_HEIGHT_MM}mm  →  {TARGET_W_PX}px x {TARGET_H_PX}px")
     print(f"  隔帧检测: 每 {DETECT_INTERVAL} 帧检测一次")
     print(f"  轮廓筛选: 只检查前 {CONTOUR_TOP_N} 个最大轮廓")
-    print(f"  按 'q' 或 Ctrl+C 退出\n")
+    print(f"  串口: {SERIAL_PORT} @ {SERIAL_BAUD} bps")
+    print(f"  帧头: 0x{FRAME_HEADER:02X}  帧长: 5字节")
+    print(f"  按 Ctrl+C 退出\n")
 
     # ---- 隔帧检测状态 ----
     frame_count = 0
-    cached_corners = None   # 缓存上一次检测到的角点
-    cached_center = None    # 缓存上一次检测到的中心点（原图坐标）
-    cached_M = None         # 缓存上一次的透视变换矩阵
+    cached_corners = None
+    cached_center = None
+    cached_M = None
+    send_count = 0  # 串口发送计数
 
-    cv2.namedWindow("test1 - Original + Detection", cv2.WINDOW_NORMAL)
-    cv2.resizeWindow("test1 - Original + Detection", 640, 480)
-    cv2.namedWindow("test1 - Perspective Corrected", cv2.WINDOW_NORMAL)
+    # 无头模式跳过 cv2.imshow
+    if not HEADLESS:
+        cv2.namedWindow("vision - Detection", cv2.WINDOW_NORMAL)
 
     try:
         while True:
@@ -253,16 +272,14 @@ if __name__ == "__main__":
             frame_count += 1
             gray_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
-            # ---- 隔帧检测逻辑 ----
-            do_detect = (frame_count % DETECT_INTERVAL == 1)
+            # ---- 隔帧检测 ----
+            do_detect = (frame_count % DETECT_INTERVAL == 0)
 
             if do_detect:
-                # 完整检测
-                annotated, src_corners, center_pt = detect_largest_rectangle(gray_frame)
+                _, src_corners, center_pt = detect_largest_rectangle(gray_frame)
                 if src_corners is not None:
                     cached_corners = src_corners
                     cached_center = center_pt
-                    # 预计算变换矩阵，后续帧复用
                     dst = np.array([
                         [0, 0],
                         [TARGET_W_PX - 1, 0],
@@ -272,69 +289,52 @@ if __name__ == "__main__":
                     cached_M = cv2.getPerspectiveTransform(
                         src_corners.astype(np.float32), dst
                     )
-                else:
-                    # 检测失败时不清除缓存，继续用上一帧的结果
-                    pass
+                    # 首次检测成功时打印提示
+                    if send_count == 0:
+                        print(f"[vision] 首次检测成功！开始发送坐标到串口...")
             else:
-                # 复用上一帧的检测结果
                 src_corners = cached_corners
                 center_pt = cached_center
-                annotated = None  # 中间帧不生成标注图
 
-            # ---- 原图 + 检测标注 ----
-            display_original = frame.copy()
-            if src_corners is not None:
-                pts = src_corners.astype(np.int32).reshape(-1, 1, 2)
-                cv2.polylines(display_original, [pts], True, (0, 255, 0), 2)
-                for pt in src_corners.astype(np.int32):
-                    cv2.circle(display_original, tuple(pt), 5, (0, 255, 255), -1)
-                # 红色实心中心点
-                if center_pt is not None:
-                    cv2.circle(display_original, center_pt, 7, (0, 0, 255), -1)
-                    cv2.circle(display_original, center_pt, 9, (255, 255, 255), 1)  # 白色外圈凸显
-                status = "DETECT" if do_detect else "CACHED"
-                cv2.putText(display_original, f"Rect {status} (frame {frame_count})",
-                            (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.6,
-                            (0, 255, 0) if do_detect else (0, 200, 255), 2)
-            else:
-                cv2.putText(display_original, "No rectangle",
-                            (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
+            # ---- 串口发送中心点坐标（每帧都发，用缓存值） ----
+            if center_pt is not None and cached_M is not None:
+                center_corr = transform_point(center_pt, cached_M)
+                packet = bytes([
+                    FRAME_HEADER,
+                    center_corr[0] & 0xFF,
+                    (center_corr[0] >> 8) & 0xFF,
+                    center_corr[1] & 0xFF,
+                    (center_corr[1] >> 8) & 0xFF
+                ])
+                try:
+                    ser.write(packet)
+                    send_count += 1
+                except (serial.SerialException, serial.SerialTimeoutException):
+                    pass
 
-            cv2.imshow("test1 - Original + Detection", display_original)
+            # ---- 非无头模式: cv2.imshow 预览 ----
+            if not HEADLESS:
+                display = frame.copy()
+                if src_corners is not None:
+                    pts = src_corners.astype(np.int32).reshape(-1, 1, 2)
+                    cv2.polylines(display, [pts], True, (0, 255, 0), 2)
+                    if center_pt is not None:
+                        cv2.circle(display, center_pt, 7, (0, 0, 255), -1)
+                cv2.putText(display, f"Frame:{frame_count} Sent:{send_count}",
+                            (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
+                cv2.imshow("vision - Detection", display)
+                if cv2.waitKey(1) & 0xFF == ord('q'):
+                    break
 
-            # ---- 透视校正图 ----
-            if cached_M is not None and center_pt is not None:
-                corrected = cv2.warpPerspective(
-                    frame, cached_M, (TARGET_W_PX, TARGET_H_PX)
-                )
-                cv2.rectangle(corrected, (0, 0),
-                              (TARGET_W_PX - 1, TARGET_H_PX - 1), (0, 255, 0), 2)
-                cv2.putText(corrected, f"Corrected {TARGET_W_PX}x{TARGET_H_PX}",
-                            (10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 0), 2)
-                # 将中心点映射到校正图坐标并绘制红色实心圆
-                center_in_corrected = transform_point(center_pt, cached_M)
-                cv2.circle(corrected, center_in_corrected, 6, (0, 0, 255), -1)
-                cv2.circle(corrected, center_in_corrected, 8, (255, 255, 255), 1)
-                cv2.putText(corrected, f"Center: {center_in_corrected}",
-                            (center_in_corrected[0] + 12, center_in_corrected[1] - 10),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 0, 255), 1)
-                cv2.imshow("test1 - Perspective Corrected", corrected)
-            elif cached_M is not None:
-                corrected = cv2.warpPerspective(
-                    frame, cached_M, (TARGET_W_PX, TARGET_H_PX)
-                )
-                cv2.rectangle(corrected, (0, 0),
-                              (TARGET_W_PX - 1, TARGET_H_PX - 1), (0, 255, 0), 2)
-                cv2.putText(corrected, f"Corrected {TARGET_W_PX}x{TARGET_H_PX}",
-                            (10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 0), 2)
-                cv2.imshow("test1 - Perspective Corrected", corrected)
-
-            key = cv2.waitKey(1) & 0xFF
-            if key == ord('q'):
-                break
+            # ---- 每100帧打印一次状态 ----
+            if frame_count % 100 == 0 and center_pt is not None:
+                print(f"[vision] F#{frame_count} 中心:({center_pt[0]},{center_pt[1]})  已发送:{send_count}")
 
     except KeyboardInterrupt:
-        print("\n[test1] 用户中断，正在退出...")
+        print("\n[vision] 用户中断，正在退出...")
     finally:
+        ser.close()
         cap.release()
-        cv2.destroyAllWindows()
+        if not HEADLESS:
+            cv2.destroyAllWindows()
+        print(f"[vision] 共发送 {send_count} 帧数据，串口已关闭，程序退出")

@@ -1,0 +1,20 @@
+[Unit]
+After=multi-user.target
+Wants=multi-user.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/userdata/ti/vision
+ExecStart=/bin/bash /userdata/ti/vision/start_vision.sh
+
+Environment="OPENCV_VIDEOIO_PRIORITY_V4L2=99"
+
+Restart=always
+RestartSec=10
+
+LimitNOFILE=65536
+LimitNPROC=4096
+
+[Install]
+WantedBy=multi-user.target

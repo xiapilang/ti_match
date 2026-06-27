@@ -5,8 +5,9 @@ test1_streamer.py — 网页推流专用
 
 import cv2
 import numpy as np
+import serial
 from xiapilang_tools import detect_cameras, WebStreamer
-from test1 import (
+from vision import (
     sort_corners,
     detect_largest_rectangle,
     apply_perspective_transform,
@@ -16,7 +17,10 @@ from test1 import (
     TARGET_HEIGHT_MM,
     PIXELS_PER_MM,
     DETECT_INTERVAL,
-    CONTOUR_TOP_N
+    CONTOUR_TOP_N,
+    SERIAL_PORT,
+    SERIAL_BAUD,
+    FRAME_HEADER
 )
 
 # 计算目标图像像素尺寸
@@ -39,7 +43,11 @@ if __name__ == "__main__":
     cap = cv2.VideoCapture(9, cv2.CAP_V4L2)
     streamer = WebStreamer(port=8080)
 
-    # 预计算目标角点（固定不变）
+    # 打开串口
+    ser = serial.Serial(SERIAL_PORT, SERIAL_BAUD, timeout=0.1, write_timeout=0)
+    print(f"[streamer] 串口已打开: {SERIAL_PORT} @ {SERIAL_BAUD}")
+
+    # 预计算目标角点
     dst_corners = np.array([
         [0, 0],
         [TARGET_W_PX - 1, 0],
@@ -52,12 +60,15 @@ if __name__ == "__main__":
     cached_corners = None
     cached_center = None
     cached_M = None
+    cached_corrected = None    # 缓存校正图，中间帧复用
+    cached_center_corr = None  # 缓存校正坐标
+    send_count = 0
     placeholder = generate_placeholder(TARGET_W_PX, TARGET_H_PX)
 
-    print(f"\n[test1_streamer] 网页推流模式")
+    print(f"\n[vision_streamer] 网页推流 + 串口传输")
     print(f"  目标尺寸: {TARGET_WIDTH_MM}mm x {TARGET_HEIGHT_MM}mm  →  {TARGET_W_PX}px x {TARGET_H_PX}px")
     print(f"  隔帧检测: 每 {DETECT_INTERVAL} 帧检测一次")
-    print(f"  轮廓筛选: 只检查前 {CONTOUR_TOP_N} 个最大轮廓")
+    print(f"  串口: {SERIAL_PORT} @ {SERIAL_BAUD} bps")
     print(f"  浏览器打开 http://localhost:8080")
     print(f"  按 Ctrl+C 退出\n")
 
@@ -70,8 +81,8 @@ if __name__ == "__main__":
             frame_count += 1
             gray_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
-            # ---- 隔帧检测逻辑 ----
-            do_detect = (frame_count % DETECT_INTERVAL == 1)
+            # ---- 隔帧检测 ----
+            do_detect = (frame_count % DETECT_INTERVAL == 0)
 
             if do_detect:
                 _, src_corners, center_pt = detect_largest_rectangle(gray_frame)
@@ -81,61 +92,72 @@ if __name__ == "__main__":
                     cached_M = cv2.getPerspectiveTransform(
                         src_corners.astype(np.float32), dst_corners
                     )
+                    # 只在检测帧计算校正图和校正坐标（开销大）
+                    cached_center_corr = transform_point(center_pt, cached_M)
+                    cached_corrected = cv2.warpPerspective(
+                        frame, cached_M, (TARGET_W_PX, TARGET_H_PX)
+                    )
+                    cv2.rectangle(cached_corrected, (0, 0),
+                                  (TARGET_W_PX - 1, TARGET_H_PX - 1), (0, 255, 0), 2)
+                    cv2.circle(cached_corrected, cached_center_corr, 6, (0, 0, 255), -1)
+                    cv2.circle(cached_corrected, cached_center_corr, 8, (255, 255, 255), 1)
+                    if send_count == 0:
+                        print(f"[streamer] 首次检测成功！开始发送坐标到串口...")
             else:
                 src_corners = cached_corners
                 center_pt = cached_center
 
-            # ---- 通道0：原始彩色画面 + 检测标注 + 中心点 → 网页"视频流 1" ----
+            # ---- 串口发送中心点坐标（每帧都发，用缓存值） ----
+            if cached_center_corr is not None:
+                packet = bytes([
+                    FRAME_HEADER,
+                    cached_center_corr[0] & 0xFF,
+                    (cached_center_corr[0] >> 8) & 0xFF,
+                    cached_center_corr[1] & 0xFF,
+                    (cached_center_corr[1] >> 8) & 0xFF
+                ])
+                try:
+                    ser.write(packet)
+                    send_count += 1
+                except (serial.SerialException, serial.SerialTimeoutException):
+                    pass
+
+            # ---- 通道0：原始彩色画面 + 检测标注 → 视频流1 ----
             display_original = frame.copy()
             if src_corners is not None:
                 pts = src_corners.astype(np.int32).reshape(-1, 1, 2)
                 cv2.polylines(display_original, [pts], True, (0, 255, 0), 2)
                 for pt in src_corners.astype(np.int32):
                     cv2.circle(display_original, tuple(pt), 5, (0, 255, 255), -1)
-                # 红色实心中心点 + 白色外圈
                 if center_pt is not None:
                     cv2.circle(display_original, center_pt, 7, (0, 0, 255), -1)
                     cv2.circle(display_original, center_pt, 9, (255, 255, 255), 1)
-                status = "DETECT" if do_detect else "CACHED"
-                cv2.putText(display_original, f"Rect {status}",
-                            (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.6,
-                            (0, 255, 0) if do_detect else (0, 200, 255), 2)
+                status = f"S:{send_count}"
+                cv2.putText(display_original, status,
+                            (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
             else:
                 cv2.putText(display_original, "No rectangle",
                             (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
             streamer.update_frame(0, display_original)
 
-            # ---- 通道1：透视校正 + 中心点 → 网页"视频流 2" ----
-            if cached_M is not None and center_pt is not None:
-                corrected = cv2.warpPerspective(
-                    frame, cached_M, (TARGET_W_PX, TARGET_H_PX)
-                )
-                cv2.rectangle(corrected, (0, 0),
-                              (TARGET_W_PX - 1, TARGET_H_PX - 1), (0, 255, 0), 2)
-                cv2.putText(corrected, f"Corrected {TARGET_W_PX}x{TARGET_H_PX}",
+            # ---- 通道1：透视校正图 → 视频流2（复用缓存，不每帧warpPerspective） ----
+            if cached_corrected is not None:
+                # 每帧更新标注文字（中心点坐标是缓存的，不额外计算）
+                display = cached_corrected.copy()
+                cv2.putText(display, f"Corrected {TARGET_W_PX}x{TARGET_H_PX}",
                             (10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 0), 2)
-                # 中心点映射到校正图坐标
-                center_in_corrected = transform_point(center_pt, cached_M)
-                cv2.circle(corrected, center_in_corrected, 6, (0, 0, 255), -1)
-                cv2.circle(corrected, center_in_corrected, 8, (255, 255, 255), 1)
-                cv2.putText(corrected, f"Center: {center_in_corrected}",
-                            (center_in_corrected[0] + 12, center_in_corrected[1] - 10),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 0, 255), 1)
-                streamer.update_frame(1, corrected)
-            elif cached_M is not None:
-                corrected = cv2.warpPerspective(
-                    frame, cached_M, (TARGET_W_PX, TARGET_H_PX)
-                )
-                cv2.rectangle(corrected, (0, 0),
-                              (TARGET_W_PX - 1, TARGET_H_PX - 1), (0, 255, 0), 2)
-                cv2.putText(corrected, f"Corrected {TARGET_W_PX}x{TARGET_H_PX}",
-                            (10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 0), 2)
-                streamer.update_frame(1, corrected)
+                if cached_center_corr is not None:
+                    cv2.putText(display, f"Center: {cached_center_corr}",
+                                (cached_center_corr[0] + 12, cached_center_corr[1] - 10),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 0, 255), 1)
+                streamer.update_frame(1, display)
             else:
                 streamer.update_frame(1, placeholder)
 
     except KeyboardInterrupt:
-        print("\n[test1_streamer] 用户中断，正在退出...")
+        print("\n[streamer] 用户中断，正在退出...")
     finally:
+        ser.close()
         cap.release()
         streamer.stop()
+        print(f"[streamer] 共发送 {send_count} 帧，串口已关闭，程序退出")
