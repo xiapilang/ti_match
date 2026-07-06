@@ -1,0 +1,9 @@
+"./ti_msp_dl_config.o"
+"./startup_mspm0g350x_ticlang.o"
+"./jy61p.o"
+"./main.o"
+"./motor.o"
+"./oled_hardware_i2c.o"
+-l"./device_linker.cmd"
+-ldevice.cmd.genlibs
+-llibc.a

@@ -23,9 +23,11 @@ from vision import (
     FRAME_HEADER
 )
 
-# 计算目标图像像素尺寸
+# 计算目标图像像素尺寸和中心点
 TARGET_W_PX = int(TARGET_WIDTH_MM * PIXELS_PER_MM)
 TARGET_H_PX = int(TARGET_HEIGHT_MM * PIXELS_PER_MM)
+TARGET_CX_PX = TARGET_W_PX / 2.0   # 校正图中心 X (像素)
+TARGET_CY_PX = TARGET_H_PX / 2.0   # 校正图中心 Y (像素)
 
 
 def generate_placeholder(w, h, text="No rectangle detected"):
@@ -107,14 +109,21 @@ if __name__ == "__main__":
                 src_corners = cached_corners
                 center_pt = cached_center
 
-            # ---- 串口发送中心点坐标（每帧都发，用缓存值） ----
+            # ---- 串口发送毫米偏移（dx_mm, dy_mm），×10 存为 int16 ----
             if cached_center_corr is not None:
+                dx_px = cached_center_corr[0] - TARGET_CX_PX
+                dy_px = cached_center_corr[1] - TARGET_CY_PX
+                dx_mm = int(round(dx_px / PIXELS_PER_MM * 10))   # 0.1mm 精度
+                dy_mm = int(round(dy_px / PIXELS_PER_MM * 10))
+                # 限制在 int16 范围
+                dx_mm = max(-32768, min(32767, dx_mm))
+                dy_mm = max(-32768, min(32767, dy_mm))
                 packet = bytes([
                     FRAME_HEADER,
-                    cached_center_corr[0] & 0xFF,
-                    (cached_center_corr[0] >> 8) & 0xFF,
-                    cached_center_corr[1] & 0xFF,
-                    (cached_center_corr[1] >> 8) & 0xFF
+                    dx_mm & 0xFF,
+                    (dx_mm >> 8) & 0xFF,
+                    dy_mm & 0xFF,
+                    (dy_mm >> 8) & 0xFF
                 ])
                 try:
                     ser.write(packet)
@@ -147,9 +156,12 @@ if __name__ == "__main__":
                 cv2.putText(display, f"Corrected {TARGET_W_PX}x{TARGET_H_PX}",
                             (10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 0), 2)
                 if cached_center_corr is not None:
-                    cv2.putText(display, f"Center: {cached_center_corr}",
-                                (cached_center_corr[0] + 12, cached_center_corr[1] - 10),
-                                cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 0, 255), 1)
+                    dx_px = cached_center_corr[0] - TARGET_CX_PX
+                    dy_px = cached_center_corr[1] - TARGET_CY_PX
+                    dx_mm = dx_px / PIXELS_PER_MM
+                    dy_mm = dy_px / PIXELS_PER_MM
+                    cv2.putText(display, f"dx:{dx_mm:+.1f}mm dy:{dy_mm:+.1f}mm",
+                                (10, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 255), 1)
                 streamer.update_frame(1, display)
             else:
                 streamer.update_frame(1, placeholder)

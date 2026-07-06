@@ -8,10 +8,10 @@ import serial
 # --- 透视变换目标图像尺寸 ---
 TARGET_WIDTH_MM = 297     # 目标图像物理宽度 (mm)，A4纸=297
 TARGET_HEIGHT_MM = 210    # 目标图像物理高度 (mm)，A4纸=210
-PIXELS_PER_MM = 1.5         # 像素密度 (px/mm)，越大输出图越清晰
+PIXELS_PER_MM = 2         # 像素密度 (px/mm)，越大输出图越清晰
 
 # --- 性能优化参数 ---
-DETECT_INTERVAL = 3        # 隔帧检测间隔：1=每帧检测，N=每N帧检测一次
+DETECT_INTERVAL = 1        # 隔帧检测间隔：1=每帧检测，N=每N帧检测一次
 CONTOUR_TOP_N = 10        # 轮廓筛选：只检查面积最大的前N个轮廓，其余跳过
 
 # --- 串口通信参数（泰山派 → MSPM0G3507） ---
@@ -296,15 +296,21 @@ if __name__ == "__main__":
                 src_corners = cached_corners
                 center_pt = cached_center
 
-            # ---- 串口发送中心点坐标（每帧都发，用缓存值） ----
+            # ---- 串口发送毫米偏移（dx, dy）×10 存为 int16 ----
             if center_pt is not None and cached_M is not None:
                 center_corr = transform_point(center_pt, cached_M)
+                dx_px = center_corr[0] - TARGET_CX_PX
+                dy_px = center_corr[1] - TARGET_CY_PX
+                dx_mm = int(round(dx_px / PIXELS_PER_MM * 10))
+                dy_mm = int(round(dy_px / PIXELS_PER_MM * 10))
+                dx_mm = max(-32768, min(32767, dx_mm))
+                dy_mm = max(-32768, min(32767, dy_mm))
                 packet = bytes([
                     FRAME_HEADER,
-                    center_corr[0] & 0xFF,
-                    (center_corr[0] >> 8) & 0xFF,
-                    center_corr[1] & 0xFF,
-                    (center_corr[1] >> 8) & 0xFF
+                    dx_mm & 0xFF,
+                    (dx_mm >> 8) & 0xFF,
+                    dy_mm & 0xFF,
+                    (dy_mm >> 8) & 0xFF
                 ])
                 try:
                     ser.write(packet)
