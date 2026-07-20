@@ -64,6 +64,7 @@ if __name__ == "__main__":
     cached_M = None
     cached_corrected = None    # 缓存校正图，中间帧复用
     cached_center_corr = None  # 缓存校正坐标
+    cached_M_inv = None        # 逆透视变换矩阵（校正图→原图）
     send_count = 0
     placeholder = generate_placeholder(TARGET_W_PX, TARGET_H_PX)
 
@@ -74,6 +75,11 @@ if __name__ == "__main__":
     print(f"  浏览器打开 http://localhost:8080")
     print(f"  按 Ctrl+C 退出\n")
 
+    import time
+    fps_t0 = time.time()
+    fps_cnt = 0
+    fps_val = 0.0
+
     try:
         while True:
             ret, frame = cap.read()
@@ -81,6 +87,12 @@ if __name__ == "__main__":
                 continue
 
             frame_count += 1
+            fps_cnt += 1
+            if fps_cnt % 30 == 0:
+                t1 = time.time()
+                fps_val = 30.0 / (t1 - fps_t0 + 0.001)
+                fps_t0 = t1
+
             gray_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
             # ---- 隔帧检测 ----
@@ -93,6 +105,9 @@ if __name__ == "__main__":
                     cached_center = center_pt
                     cached_M = cv2.getPerspectiveTransform(
                         src_corners.astype(np.float32), dst_corners
+                    )
+                    cached_M_inv = cv2.getPerspectiveTransform(
+                        dst_corners, src_corners.astype(np.float32)
                     )
                     # 只在检测帧计算校正图和校正坐标（开销大）
                     cached_center_corr = transform_point(center_pt, cached_M)
@@ -109,13 +124,19 @@ if __name__ == "__main__":
                 src_corners = cached_corners
                 center_pt = cached_center
 
-            # ---- 串口发送毫米偏移（dx_mm, dy_mm），×10 存为 int16 ----
-            if cached_center_corr is not None:
-                dx_px = cached_center_corr[0] - TARGET_CX_PX
-                dy_px = cached_center_corr[1] - TARGET_CY_PX
-                dx_mm = int(round(dx_px / PIXELS_PER_MM * 10))   # 0.1mm 精度
+            # ---- 串口发送偏移：校正图几何中心 → M_inv 映射回原图 → 与原图中心做差 ----
+            if cached_M_inv is not None:
+                # 校正图的几何中心（目标真正的中心）
+                corr_center = (TARGET_CX_PX, TARGET_CY_PX)
+                # 映射回原始图像坐标系
+                mapped = transform_point(corr_center, cached_M_inv)
+                # 原始画面中心 = 摄像头光轴指向的位置
+                orig_cx = frame.shape[1] / 2.0
+                orig_cy = frame.shape[0] / 2.0
+                dx_px = orig_cx - mapped[0]
+                dy_px = orig_cy - mapped[1]
+                dx_mm = int(round(dx_px / PIXELS_PER_MM * 10))
                 dy_mm = int(round(dy_px / PIXELS_PER_MM * 10))
-                # 限制在 int16 范围
                 dx_mm = max(-32768, min(32767, dx_mm))
                 dy_mm = max(-32768, min(32767, dy_mm))
                 packet = bytes([
@@ -147,6 +168,10 @@ if __name__ == "__main__":
             else:
                 cv2.putText(display_original, "No rectangle",
                             (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
+            fps_str = f"FPS:{fps_val:.1f}"
+            cv2.putText(display_original, fps_str,
+                        (display_original.shape[1] - 120, 25),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
             streamer.update_frame(0, display_original)
 
             # ---- 通道1：透视校正图 → 视频流2（复用缓存，不每帧warpPerspective） ----
@@ -155,13 +180,20 @@ if __name__ == "__main__":
                 display = cached_corrected.copy()
                 cv2.putText(display, f"Corrected {TARGET_W_PX}x{TARGET_H_PX}",
                             (10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 0), 2)
-                if cached_center_corr is not None:
-                    dx_px = cached_center_corr[0] - TARGET_CX_PX
-                    dy_px = cached_center_corr[1] - TARGET_CY_PX
+                if cached_M_inv is not None:
+                    corr_center = (TARGET_CX_PX, TARGET_CY_PX)
+                    mapped = transform_point(corr_center, cached_M_inv)
+                    cx = frame.shape[1] / 2.0
+                    cy = frame.shape[0] / 2.0
+                    dx_px = cx - mapped[0]
+                    dy_px = cy - mapped[1]
                     dx_mm = dx_px / PIXELS_PER_MM
                     dy_mm = dy_px / PIXELS_PER_MM
                     cv2.putText(display, f"dx:{dx_mm:+.1f}mm dy:{dy_mm:+.1f}mm",
-                                (10, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 255), 1)
+                                (10, 34), cv2.FONT_HERSHEY_DUPLEX, 0.65, (0, 0, 255), 2)
+                cv2.putText(display, f"FPS:{fps_val:.1f}",
+                            (display.shape[1] - 120, 25),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
                 streamer.update_frame(1, display)
             else:
                 streamer.update_frame(1, placeholder)

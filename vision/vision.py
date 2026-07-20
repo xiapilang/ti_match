@@ -233,6 +233,8 @@ if __name__ == "__main__":
 
     TARGET_W_PX = int(TARGET_WIDTH_MM * PIXELS_PER_MM)
     TARGET_H_PX = int(TARGET_HEIGHT_MM * PIXELS_PER_MM)
+    TARGET_CX_PX = TARGET_W_PX / 2.0
+    TARGET_CY_PX = TARGET_H_PX / 2.0
 
     detect_cameras()
     cap = cv2.VideoCapture(9, cv2.CAP_V4L2)
@@ -257,6 +259,7 @@ if __name__ == "__main__":
     cached_corners = None
     cached_center = None
     cached_M = None
+    cached_M_inv = None
     send_count = 0  # 串口发送计数
 
     # 无头模式跳过 cv2.imshow
@@ -289,6 +292,9 @@ if __name__ == "__main__":
                     cached_M = cv2.getPerspectiveTransform(
                         src_corners.astype(np.float32), dst
                     )
+                    cached_M_inv = cv2.getPerspectiveTransform(
+                        dst, src_corners.astype(np.float32)
+                    )
                     # 首次检测成功时打印提示
                     if send_count == 0:
                         print(f"[vision] 首次检测成功！开始发送坐标到串口...")
@@ -296,11 +302,14 @@ if __name__ == "__main__":
                 src_corners = cached_corners
                 center_pt = cached_center
 
-            # ---- 串口发送毫米偏移（dx, dy）×10 存为 int16 ----
-            if center_pt is not None and cached_M is not None:
-                center_corr = transform_point(center_pt, cached_M)
-                dx_px = center_corr[0] - TARGET_CX_PX
-                dy_px = center_corr[1] - TARGET_CY_PX
+            # ---- 串口发送偏移：校正图几何中心 → M_inv 映射回原图 → 与原图中心做差 ----
+            if cached_M_inv is not None:
+                corr_center = (TARGET_CX_PX, TARGET_CY_PX)
+                mapped = transform_point(corr_center, cached_M_inv)
+                cx = frame.shape[1] / 2.0
+                cy = frame.shape[0] / 2.0
+                dx_px = cx - mapped[0]
+                dy_px = cy - mapped[1]
                 dx_mm = int(round(dx_px / PIXELS_PER_MM * 10))
                 dy_mm = int(round(dy_px / PIXELS_PER_MM * 10))
                 dx_mm = max(-32768, min(32767, dx_mm))
